@@ -1,6 +1,6 @@
 apiVersion: v2
 name: coordinatordb
-description: High-performance columnar SQL database for trillions of rows — one single binary, minimal RAM.
+description: High-performance columnar SQL database for trillions of rows - one single binary, minimal RAM.
 type: application
 version: 0.1.0
 appVersion: "0.1.24"
