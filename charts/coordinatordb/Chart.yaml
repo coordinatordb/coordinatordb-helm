@@ -33,4 +33,4 @@ annotations:
       url: https://github.com/coordinatordb/coordinatordb
   artifacthub.io/changes: |
     - kind: added
-      description: Initial release of the official CoordinatorDB Helm chart with standalone and multi-shard Raft cluster support.
+      description: Initial release of the CoordinatorDB Helm chart with standalone and multi-shard Raft cluster support.

@@ -7,7 +7,7 @@
 </p>
 
 <h3 align="center">
-  Official Helm Charts for CoordinatorDB
+  Helm Charts for CoordinatorDB
 </h3>
 
 <p align="center">
@@ -17,7 +17,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Elastic%202.0-0A66C2?style=flat-square" alt="Elastic License 2.0"></a>
 </p>
 
-Official [Helm](https://helm.sh/) charts for deploying **CoordinatorDB** and its ecosystem components on Kubernetes.
+[Helm](https://helm.sh/) charts for deploying **CoordinatorDB** and its ecosystem components on Kubernetes.
 
 ## Available Charts
 
