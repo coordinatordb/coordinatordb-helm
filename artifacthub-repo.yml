@@ -1,0 +1,5 @@
+# Artifact Hub repository metadata (https://artifacthub.io/docs/topics/repositories/#helm-charts-repositories)
+repositoryID: a6ec4208-89ed-43c4-96fe-924ee1abfa14
+owners:
+  - name: CoordinatorDB
+    email: support@coordinatordb.com

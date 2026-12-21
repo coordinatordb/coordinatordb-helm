@@ -15,9 +15,8 @@ entries:
     apiVersion: v2
     appVersion: 0.1.24
     created: "2026-12-21T20:38:24.939375729Z"
-    description: High-performance columnar SQL database for trillions of rows — one
-      single binary, minimal RAM.
-    digest: a5a66fd7137a83c8fc1456245142e01d2c2dc32138940cb346fab5d5649a2b35
+    description: High-performance columnar SQL database for trillions of rows - one single binary, minimal RAM.
+    digest: 6c30167aaba0934506cecd22323578517cd094d580fe3e3bfb844960f147406c
     home: https://coordinatordb.com
     icon: https://raw.githubusercontent.com/coordinatordb/coordinatordb/main/.github/assets/logo-light.png
     keywords:
