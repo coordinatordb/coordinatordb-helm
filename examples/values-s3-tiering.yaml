@@ -1,0 +1,56 @@
+# CoordinatorDB with local NVMe/SSD hot disk and S3-compatible cold storage tiering
+# plus a ServiceAccount annotated for AWS IRSA (or GCP Workload Identity).
+
+replicaCount: 1
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/coordinatordb-s3-access
+
+persistence:
+  enabled: true
+  size: 50Gi
+
+config:
+  storage:
+    dataDir: /var/lib/coordinatordb/data
+    extraXml: |
+      <default_policy>hot_cold</default_policy>
+      <disks>
+        <disk>
+          <name>s3_cold</name>
+          <type>s3</type>
+          <endpoint>https://s3.us-east-1.amazonaws.com</endpoint>
+          <bucket>my-coordinatordb-cold-bucket</bucket>
+          <prefix>coordinatordb/</prefix>
+          <region>us-east-1</region>
+          <credentials_from_env>true</credentials_from_env>
+          <metadata_path>/var/lib/coordinatordb/s3_meta</metadata_path>
+          <cache>
+            <path>/var/lib/coordinatordb/s3_cache</path>
+            <max_size>4G</max_size>
+            <block_size>1M</block_size>
+            <write_through>true</write_through>
+          </cache>
+        </disk>
+      </disks>
+      <volumes>
+        <volume>
+          <name>hot</name>
+          <disk>default</disk>
+          <max_disk_usage_percent>85</max_disk_usage_percent>
+        </volume>
+        <volume>
+          <name>cold</name>
+          <disk>s3_cold</disk>
+        </volume>
+      </volumes>
+      <policies>
+        <policy>
+          <name>hot_cold</name>
+          <volume>hot</volume>
+          <volume>cold</volume>
+        </policy>
+      </policies>

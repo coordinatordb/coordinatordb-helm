@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "coordinatordb.headlessServiceName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coordinatordb.labels" . | nindent 4 }}
+  {{- $annotations := merge (dict) .Values.commonAnnotations .Values.headlessService.annotations }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: {{ .Values.headlessService.publishNotReadyAddresses }}
+  ports:
+    - name: native
+      port: {{ .Values.config.native.port }}
+      targetPort: native
+      protocol: TCP
+    {{- if .Values.httpProxy.enabled }}
+    - name: http
+      port: {{ .Values.service.httpPort }}
+      targetPort: http-proxy
+      protocol: TCP
+    {{- end }}
+  selector:
+    {{- include "coordinatordb.selectorLabels" . | nindent 4 }}

@@ -1,0 +1,51 @@
+# 3-shard equal-peer CoordinatorDB cluster with embedded Raft metastore,
+# PodDisruptionBudget, and pod anti-affinity across Kubernetes nodes.
+
+replicaCount: 3
+
+cluster:
+  enabled: true
+  # For GitOps / ArgoCD, reference a pre-existing Secret via `existingSecret`
+  # instead of auto-generating the shared secret on install.
+  existingSecret: ""
+  defaults:
+    maxDiskUsagePercent: 80
+    placement: most_free
+    onNodeError: skip
+    timeoutMs: 3000
+    healthIntervalMs: 5000
+    compression: lz4
+  consensus:
+    maxVoters: 5
+    autoFailover: true
+
+persistence:
+  enabled: true
+  size: 100Gi
+
+resources:
+  requests:
+    cpu: "2"
+    memory: 4Gi
+  limits:
+    cpu: "8"
+    memory: 16Gi
+
+config:
+  limits:
+    maxServerMemory: 12G
+    maxQueryTimeSec: "300"
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: coordinatordb
+          topologyKey: kubernetes.io/hostname

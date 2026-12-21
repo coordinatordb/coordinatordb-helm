@@ -1,0 +1,36 @@
+apiVersion: v2
+name: coordinatordb
+description: High-performance columnar SQL database for trillions of rows — one single binary, minimal RAM.
+type: application
+version: 0.1.0
+appVersion: "0.1.24"
+kubeVersion: ">= 1.24.0-0"
+home: https://coordinatordb.com
+icon: https://raw.githubusercontent.com/coordinatordb/coordinatordb/main/.github/assets/logo-light.png
+keywords:
+  - coordinatordb
+  - database
+  - sql
+  - olap
+  - columnar
+  - analytics
+  - vector-search
+  - full-text-search
+  - time-series
+sources:
+  - https://github.com/coordinatordb/coordinatordb
+  - https://github.com/coordinatordb/coordinatordb-helm
+maintainers:
+  - name: CoordinatorDB
+    url: https://github.com/coordinatordb
+annotations:
+  artifacthub.io/category: database
+  artifacthub.io/license: Elastic-2.0
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://coordinatordb.com/docs/overview
+    - name: Source Code
+      url: https://github.com/coordinatordb/coordinatordb
+  artifacthub.io/changes: |
+    - kind: added
+      description: Initial release of the official CoordinatorDB Helm chart with standalone and multi-shard Raft cluster support.

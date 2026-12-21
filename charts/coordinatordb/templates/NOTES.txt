@@ -1,0 +1,36 @@
+CoordinatorDB has been deployed!
+
+1. Check pod status:
+   kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+2. Open the interactive SQL CLI inside pod 0:
+   kubectl exec -it -n {{ .Release.Namespace }} {{ include "coordinatordb.fullname" . }}-0 -c coordinatordb -- coordinator-db client
+
+3. Connect over native TCP from inside the cluster:
+   {{ include "coordinatordb.fullname" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.service.nativePort }}
+{{- if .Values.httpProxy.enabled }}
+
+4. Connect over the HTTP SQL API (via the nginx reverse-proxy sidecar):
+   http://{{ include "coordinatordb.fullname" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.service.httpPort }}
+{{- if not .Values.auth.enabled }}
+
+   WARNING: httpProxy.enabled=true without auth.enabled=true!
+   Without users.xml, HTTP requests run as anonymous `default` with full privileges.
+   Configure `auth.enabled=true` with a `users.xml` Secret for production use.
+{{- end }}
+{{- else }}
+
+4. Forward the native TCP port locally for development:
+   kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "coordinatordb.fullname" . }} {{ .Values.service.nativePort }}:{{ .Values.service.nativePort }}
+   coordinator-db --tcp 'coordinatordb://default@127.0.0.1:{{ .Values.service.nativePort }}/default' --query "SELECT version()"
+{{- end }}
+{{- if .Values.cluster.enabled }}
+
+5. Verify multi-shard cluster & Raft metastore health:
+   kubectl exec -n {{ .Release.Namespace }} {{ include "coordinatordb.fullname" . }}-0 -c coordinatordb -- \
+     coordinator-db --query "SELECT shard_id, node_id, address, role, is_alive, metastore_role FROM system.nodes ORDER BY node_id"
+{{- end }}
+{{- if not .Values.persistence.enabled }}
+
+WARNING: persistence.enabled=false — data is stored on an ephemeral emptyDir and will be lost on pod restart.
+{{- end }}

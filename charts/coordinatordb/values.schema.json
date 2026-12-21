@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "CoordinatorDB Helm Chart Values",
+  "type": "object",
+  "properties": {
+    "replicaCount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "clusterDomain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string" },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
+        }
+      },
+      "required": ["repository", "pullPolicy"]
+    },
+    "podManagementPolicy": {
+      "type": "string",
+      "enum": ["OrderedReady", "Parallel"]
+    },
+    "terminationGracePeriodSeconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["ClusterIP", "NodePort", "LoadBalancer"]
+        },
+        "nativePort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "httpPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    },
+    "httpProxy": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "port": { "type": "integer", "minimum": 1024, "maximum": 65535 }
+      }
+    },
+    "persistence": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "size": { "type": "string", "minLength": 1 }
+      }
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "native": {
+          "type": "object",
+          "properties": {
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+          }
+        },
+        "http": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "host": {
+              "type": "string",
+              "enum": ["127.0.0.1", "::1", "localhost"]
+            },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+          }
+        },
+        "logger": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "string",
+              "enum": ["none", "fatal", "error", "warning", "information", "debug"]
+            }
+          }
+        }
+      }
+    },
+    "cluster": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "defaults": {
+          "type": "object",
+          "properties": {
+            "maxDiskUsagePercent": { "type": "integer", "minimum": 1, "maximum": 99 },
+            "placement": { "type": "string", "enum": ["most_free", "fill_local_first"] },
+            "onNodeError": { "type": "string", "enum": ["skip", "fail"] },
+            "timeoutMs": { "type": "integer", "minimum": 100 },
+            "healthIntervalMs": { "type": "integer", "minimum": 500 },
+            "compression": { "type": "string", "enum": ["lz4", "zstd", "none"] }
+          }
+        },
+        "consensus": {
+          "type": "object",
+          "properties": {
+            "maxVoters": { "type": "integer", "minimum": 1 },
+            "autoFailover": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}

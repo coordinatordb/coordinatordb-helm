@@ -1,0 +1,73 @@
+# Single-node CoordinatorDB with RBAC authentication (`users.xml`),
+# HTTP reverse-proxy sidecar (:24702), and HTTPS Ingress.
+#
+# Generate password SHA-256 hash:
+#   printf '%s' 'your-strong-password' | shasum -a 256
+
+replicaCount: 1
+
+persistence:
+  enabled: true
+  size: 50Gi
+
+resources:
+  requests:
+    cpu: "1"
+    memory: 2Gi
+  limits:
+    cpu: "4"
+    memory: 4Gi
+
+config:
+  limits:
+    # ~75% of the 4Gi container memory limit
+    maxServerMemory: 3G
+    maxQueryTimeSec: "300"
+  http:
+    enabled: true
+    playground:
+      enabled: true
+
+auth:
+  enabled: true
+  # In production with GitOps / External Secrets, prefer `existingSecret` instead of inline `usersXml`.
+  usersXml: |
+    <coordinator>
+      <roles>
+        <role>
+          <name>reader</name>
+          <select>
+            <table>*.*</table>
+          </select>
+        </role>
+      </roles>
+      <users>
+        <user>
+          <name>admin</name>
+          <!-- Replace with your own SHA-256 hex digest -->
+          <password_sha256>9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</password_sha256>
+          <admin>true</admin>
+        </user>
+      </users>
+    </coordinator>
+
+httpProxy:
+  enabled: true
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-body-size: "1g"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+  hosts:
+    - host: db.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: coordinatordb-http-tls
+      hosts:
+        - db.example.com

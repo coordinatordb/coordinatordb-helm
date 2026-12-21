@@ -1,0 +1,225 @@
+{{- include "coordinatordb.validateValues" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "coordinatordb.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coordinatordb.labels" . | nindent 4 }}
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  config.xml: |
+    {{- if .Values.config.rawXml }}
+    {{- .Values.config.rawXml | trim | nindent 4 }}
+    {{- else }}
+    <coordinator>
+      <storage>
+        <data_dir>{{ .Values.config.storage.dataDir }}</data_dir>
+        {{- if .Values.config.storage.maxSegmentSize }}
+        <max_segment_size>{{ .Values.config.storage.maxSegmentSize }}</max_segment_size>
+        {{- end }}
+        {{- if .Values.config.storage.extraXml }}
+        {{- .Values.config.storage.extraXml | trim | nindent 8 }}
+        {{- end }}
+      </storage>
+      <native>
+        <host>{{ .Values.config.native.host }}</host>
+        <port>{{ .Values.config.native.port }}</port>
+        {{- if .Values.config.native.maxMessageSize }}
+        <max_message_size>{{ .Values.config.native.maxMessageSize }}</max_message_size>
+        {{- end }}
+        {{- if .Values.tls.enabled }}
+        <tls>
+          <enabled>true</enabled>
+          <certificate>/etc/coordinatordb/tls/{{ .Values.tls.certFile }}</certificate>
+          <private_key>/etc/coordinatordb/tls/{{ .Values.tls.keyFile }}</private_key>
+        </tls>
+        {{- end }}
+      </native>
+      <http>
+        <enabled>{{ .Values.config.http.enabled }}</enabled>
+        <host>{{ .Values.config.http.host }}</host>
+        <port>{{ .Values.config.http.port }}</port>
+        <playground>
+          <enabled>{{ .Values.config.http.playground.enabled }}</enabled>
+          {{- if .Values.config.http.playground.maxUploadSize }}
+          <max_upload_size>{{ .Values.config.http.playground.maxUploadSize }}</max_upload_size>
+          {{- end }}
+        </playground>
+      </http>
+      {{- if .Values.auth.enabled }}
+      <security>
+        <users_file>/etc/coordinatordb/auth/{{ .Values.auth.existingSecretKey }}</users_file>
+      </security>
+      {{- end }}
+      {{- $limits := .Values.config.limits }}
+      {{- if or $limits.maxServerMemory $limits.maxClients $limits.maxRunningQueries $limits.maxQueryTimeSec $limits.maxSortMemory $limits.maxGroupByMemory $limits.ioThreads $limits.queryWorkers }}
+      <limits>
+        {{- if $limits.maxServerMemory }}
+        <max_server_memory>{{ $limits.maxServerMemory }}</max_server_memory>
+        {{- end }}
+        {{- if $limits.maxClients }}
+        <max_clients>{{ $limits.maxClients }}</max_clients>
+        {{- end }}
+        {{- if $limits.maxRunningQueries }}
+        <max_running_queries>{{ $limits.maxRunningQueries }}</max_running_queries>
+        {{- end }}
+        {{- if $limits.maxQueryTimeSec }}
+        <max_query_time_sec>{{ $limits.maxQueryTimeSec }}</max_query_time_sec>
+        {{- end }}
+        {{- if $limits.maxSortMemory }}
+        <max_sort_memory>{{ $limits.maxSortMemory }}</max_sort_memory>
+        {{- end }}
+        {{- if $limits.maxGroupByMemory }}
+        <max_group_by_memory>{{ $limits.maxGroupByMemory }}</max_group_by_memory>
+        {{- end }}
+        {{- if $limits.ioThreads }}
+        <io_threads>{{ $limits.ioThreads }}</io_threads>
+        {{- end }}
+        {{- if $limits.queryWorkers }}
+        <query_workers>{{ $limits.queryWorkers }}</query_workers>
+        {{- end }}
+      </limits>
+      {{- end }}
+      {{- if or .Values.config.cache.partCacheSize .Values.config.cache.uncompressedCacheSize }}
+      <cache>
+        {{- if .Values.config.cache.partCacheSize }}
+        <part_cache_size>{{ .Values.config.cache.partCacheSize }}</part_cache_size>
+        {{- end }}
+        {{- if .Values.config.cache.uncompressedCacheSize }}
+        <uncompressed_cache_size>{{ .Values.config.cache.uncompressedCacheSize }}</uncompressed_cache_size>
+        {{- end }}
+      </cache>
+      {{- end }}
+      {{- if or .Values.config.background.threads .Values.config.background.tasksPerThread }}
+      <background>
+        {{- if .Values.config.background.threads }}
+        <threads>{{ .Values.config.background.threads }}</threads>
+        {{- end }}
+        {{- if .Values.config.background.tasksPerThread }}
+        <tasks_per_thread>{{ .Values.config.background.tasksPerThread }}</tasks_per_thread>
+        {{- end }}
+      </background>
+      {{- end }}
+      <metrics>
+        <collect_connections>{{ .Values.config.metrics.collectConnections }}</collect_connections>
+      </metrics>
+      <logger>
+        <level>{{ .Values.config.logger.level }}</level>
+      </logger>
+      {{- if .Values.config.extraXml }}
+      {{- .Values.config.extraXml | trim | nindent 6 }}
+      {{- end }}
+    </coordinator>
+    {{- end }}
+  {{- if .Values.cluster.enabled }}
+  render-config.sh: |
+    #!/bin/sh
+    set -eu
+
+    POD_NAME="${POD_NAME:?POD_NAME must be set}"
+    REPLICA_COUNT="{{ .Values.replicaCount }}"
+    FULLNAME="{{ include "coordinatordb.fullname" . }}"
+    HEADLESS_DOMAIN="{{ include "coordinatordb.headlessServiceName" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}"
+    NATIVE_PORT="{{ .Values.config.native.port }}"
+    SECRET_FILE="/etc/coordinatordb/cluster-secret/{{ .Values.cluster.existingSecretKey }}"
+
+    CLUSTER_SECRET="$(tr -d '\r\n' < "$SECRET_FILE" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')"
+
+    mkdir -p /run/coordinatordb
+    sed '/^<\/coordinator>$/d' /etc/coordinatordb/template/config.xml > /run/coordinatordb/config.xml
+
+    {
+      printf '  <cluster>\n'
+      printf '    <self>\n'
+      printf '      <id>%s</id>\n' "$POD_NAME"
+      printf '      <address>%s.%s:%s</address>\n' "$POD_NAME" "$HEADLESS_DOMAIN" "$NATIVE_PORT"
+      printf '      <secret>%s</secret>\n' "$CLUSTER_SECRET"
+      printf '      <role>primary</role>\n'
+      printf '    </self>\n'
+      printf '    <defaults>\n'
+      printf '      <max_disk_usage_percent>{{ .Values.cluster.defaults.maxDiskUsagePercent }}</max_disk_usage_percent>\n'
+      printf '      <placement>{{ .Values.cluster.defaults.placement }}</placement>\n'
+      printf '      <on_node_error>{{ .Values.cluster.defaults.onNodeError }}</on_node_error>\n'
+      printf '      <timeout_ms>{{ .Values.cluster.defaults.timeoutMs }}</timeout_ms>\n'
+      printf '      <health_interval_ms>{{ .Values.cluster.defaults.healthIntervalMs }}</health_interval_ms>\n'
+      printf '      <compression>{{ .Values.cluster.defaults.compression }}</compression>\n'
+      printf '    </defaults>\n'
+      printf '    <consensus>\n'
+      printf '      <max_voters>{{ .Values.cluster.consensus.maxVoters }}</max_voters>\n'
+      printf '      <auto_failover>{{ .Values.cluster.consensus.autoFailover }}</auto_failover>\n'
+      printf '    </consensus>\n'
+      printf '    <nodes>\n'
+      i=0
+      while [ "$i" -lt "$REPLICA_COUNT" ]; do
+        PEER_ID="${FULLNAME}-${i}"
+        if [ "$PEER_ID" != "$POD_NAME" ]; then
+          printf '      <node>\n'
+          printf '        <id>%s</id>\n' "$PEER_ID"
+          printf '        <address>%s.%s:%s</address>\n' "$PEER_ID" "$HEADLESS_DOMAIN" "$NATIVE_PORT"
+          printf '        <secret>%s</secret>\n' "$CLUSTER_SECRET"
+          {{- if and .Values.tls.enabled .Values.tls.peerTls }}
+          printf '        <tls>\n'
+          printf '          <enabled>true</enabled>\n'
+          printf '          <ca>/etc/coordinatordb/tls/{{ .Values.tls.caFile }}</ca>\n'
+          printf '        </tls>\n'
+          {{- end }}
+          printf '      </node>\n'
+        fi
+        i=$((i + 1))
+      done
+      printf '    </nodes>\n'
+      printf '  </cluster>\n'
+      printf '</coordinator>\n'
+    } >> /run/coordinatordb/config.xml
+  {{- end }}
+  {{- if .Values.httpProxy.enabled }}
+  nginx.conf: |
+    worker_processes auto;
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+
+    events {
+        worker_connections 1024;
+    }
+
+    http {
+        access_log /dev/stdout;
+        client_body_temp_path /tmp/client_temp;
+        proxy_temp_path /tmp/proxy_temp;
+        fastcgi_temp_path /tmp/fastcgi_temp;
+        uwsgi_temp_path /tmp/uwsgi_temp;
+        scgi_temp_path /tmp/scgi_temp;
+
+        map $http_upgrade $connection_upgrade {
+            default upgrade;
+            ''      close;
+        }
+
+        server {
+            listen {{ .Values.httpProxy.port }};
+            server_name _;
+
+            client_max_body_size {{ .Values.httpProxy.clientMaxBodySize }};
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_http_version 1.1;
+            proxy_read_timeout {{ .Values.httpProxy.proxyReadTimeout }};
+
+            location ~ ^/play/session/[^/]+/terminal$ {
+                proxy_pass http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }};
+                proxy_set_header Host $host;
+                proxy_set_header Upgrade $http_upgrade;
+                proxy_set_header Connection $connection_upgrade;
+            }
+
+            location / {
+                proxy_pass http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }};
+                proxy_set_header Host $host;
+            }
+        }
+    }
+  {{- end }}

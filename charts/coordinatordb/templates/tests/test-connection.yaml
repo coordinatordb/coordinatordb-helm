@@ -1,0 +1,45 @@
+{{- if .Values.tests.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "coordinatordb.fullname" . }}-test-connection"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coordinatordb.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  securityContext:
+    {{- toYaml .Values.podSecurityContext | nindent 4 }}
+  containers:
+    - name: test-connection
+      image: {{ include "coordinatordb.image" . }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      {{- if .Values.httpProxy.enabled }}
+      command:
+        - curl
+        - -fsS
+        - "http://{{ include "coordinatordb.fullname" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.service.httpPort }}/ping"
+      {{- else if and (not .Values.auth.enabled) (not .Values.tls.enabled) }}
+      args:
+        - --tcp
+        - "coordinatordb://default@{{ include "coordinatordb.fullname" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.service.nativePort }}/default"
+        - --query
+        - "SELECT version()"
+      {{- else }}
+      command:
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/{{ include "coordinatordb.fullname" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}/{{ .Values.service.nativePort }}
+          exec 3>&-
+      {{- end }}
+{{- end }}

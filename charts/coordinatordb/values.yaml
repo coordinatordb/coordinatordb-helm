@@ -1,0 +1,284 @@
+# Default values for coordinatordb.
+# For full documentation, see https://coordinatordb.com/docs/overview
+
+# Number of CoordinatorDB pods.
+# For multi-shard Raft clusters, set replicaCount >= 3 (odd number recommended)
+# and set cluster.enabled: true.
+replicaCount: 1
+
+# Kubernetes cluster DNS domain used for headless peer addresses.
+clusterDomain: cluster.local
+
+image:
+  repository: ghcr.io/coordinatordb/coordinatordb
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Labels and annotations added to all chart resources.
+commonLabels: {}
+commonAnnotations: {}
+
+# Extra labels and annotations added to pods.
+podLabels: {}
+podAnnotations: {}
+
+# Parallel is recommended for multi-node clusters so peers come up together for Raft bootstrap.
+podManagementPolicy: Parallel
+
+updateStrategy:
+  type: RollingUpdate
+
+terminationGracePeriodSeconds: 60
+priorityClassName: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  # Add IRSA / Workload Identity annotations here for S3/R2 storage policies.
+  annotations: {}
+  name: ""
+
+# Official CoordinatorDB image runs as non-root user `coordinator` (UID/GID 10001).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  fsGroupChangePolicy: OnRootMismatch
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  nativePort: 24700
+  # Exposed on the Service only when httpProxy.enabled is true.
+  httpPort: 24702
+  annotations: {}
+  clusterIP: ""
+  loadBalancerIP: ""
+  loadBalancerSourceRanges: []
+
+headlessService:
+  annotations: {}
+  # Required so StatefulSet peers resolve each other's DNS during initial Raft bootstrap.
+  publishNotReadyAddresses: true
+
+# Optional non-root nginx reverse-proxy sidecar to expose CoordinatorDB's loopback-only
+# HTTP SQL API and Playground (:24702) inside the cluster or via Ingress.
+# Always enable `auth` (`users.xml`) before exposing HTTP beyond localhost.
+httpProxy:
+  enabled: false
+  image:
+    repository: nginxinc/nginx-unprivileged
+    tag: "1.27-alpine"
+    pullPolicy: IfNotPresent
+  port: 8080
+  clientMaxBodySize: "1g"
+  proxyReadTimeout: "3600s"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# Optional Ingress targeting the HTTP reverse-proxy sidecar (requires httpProxy.enabled: true).
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  #   - host: db.example.com
+  #     paths:
+  #       - path: /
+  #         pathType: Prefix
+  tls: []
+  #   - secretName: coordinatordb-http-tls
+  #     hosts:
+  #       - db.example.com
+
+# PersistentVolumeClaim template for `/var/lib/coordinatordb`.
+# When enabled: false, an emptyDir is used (ephemeral storage, testing only).
+persistence:
+  enabled: true
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 20Gi
+  annotations: {}
+  labels: {}
+
+# CoordinatorDB server configuration (`config.xml`).
+# Note: CoordinatorDB strictly validates XML tags; unknown tags fail startup.
+config:
+  # Escape hatch: supply a complete `<coordinator>...</coordinator>` XML document.
+  # When non-empty, all structured `config.*` keys below are bypassed.
+  rawXml: ""
+
+  # Extra top-level XML blocks injected directly inside `<coordinator>`
+  # (for example `<connections>`, `<client_history>`, etc.).
+  extraXml: ""
+
+  storage:
+    dataDir: /var/lib/coordinatordb/data
+    maxSegmentSize: ""
+    # Extra XML blocks injected inside `<storage>`
+    # (for example `<disks>`, `<volumes>`, `<policies>`, `<default_policy>`, `<recovery_journal>`).
+    extraXml: ""
+
+  native:
+    host: 0.0.0.0
+    port: 24700
+    maxMessageSize: 16M
+
+  http:
+    enabled: true
+    # CoordinatorDB enforces loopback-only binding on HTTP (`127.0.0.1`, `::1`, or `localhost`).
+    host: 127.0.0.1
+    port: 24702
+    playground:
+      # Disabled by default for production safety; enable if using Browser Playground via httpProxy.
+      enabled: false
+      maxUploadSize: 1G
+
+  limits:
+    # Set to ~70-80% of container memory limit so large sorts/GROUP BY spill to disk cleanly.
+    maxServerMemory: ""
+    maxClients: ""
+    maxRunningQueries: ""
+    maxQueryTimeSec: ""
+    maxSortMemory: ""
+    maxGroupByMemory: ""
+    ioThreads: ""
+    queryWorkers: ""
+
+  cache:
+    partCacheSize: ""
+    uncompressedCacheSize: ""
+
+  background:
+    threads: ""
+    tasksPerThread: ""
+
+  metrics:
+    collectConnections: true
+
+  logger:
+    # One of: none, fatal, error, warning, information, debug
+    level: information
+
+# Authentication and RBAC (`users.xml`), mounted from a Kubernetes Secret.
+auth:
+  enabled: false
+  # Reference a pre-existing Secret containing `users.xml` (recommended for GitOps / Vault / ESO).
+  existingSecret: ""
+  existingSecretKey: users.xml
+  # Inline `users.xml` content stored in a chart-managed Secret when `existingSecret` is empty.
+  usersXml: ""
+
+# Native TCP TLS (`<native><tls>`) using a standard `kubernetes.io/tls` or cert-manager Secret.
+tls:
+  enabled: false
+  existingSecret: ""
+  certFile: tls.crt
+  keyFile: tls.key
+  caFile: ca.crt
+  # Also enable peer-to-peer TLS on `<cluster><nodes><node><tls>` using `caFile`.
+  peerTls: false
+
+# Equal-peer multi-shard clustering with embedded Raft metastore.
+cluster:
+  enabled: false
+  # Pre-existing Secret holding the inter-node shared secret.
+  existingSecret: ""
+  existingSecretKey: secret
+  # Shared inter-node secret used when `existingSecret` is empty.
+  # If left empty, a random 32-character secret is generated once and preserved across upgrades.
+  sharedSecret: ""
+  defaults:
+    maxDiskUsagePercent: 80
+    # One of: most_free, fill_local_first
+    placement: most_free
+    # One of: skip, fail
+    onNodeError: skip
+    timeoutMs: 3000
+    healthIntervalMs: 5000
+    # One of: lz4, zstd, none
+    compression: lz4
+  consensus:
+    maxVoters: 5
+    autoFailover: true
+
+# Container health probes.
+# Uses `curl` on loopback `/ping` when HTTP is enabled (since Kubernetes httpGet probes target Pod IP,
+# whereas CoordinatorDB binds HTTP to 127.0.0.1 by design). Falls back to TCP probe when HTTP is disabled.
+probes:
+  startup:
+    enabled: true
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 30
+  liveness:
+    enabled: true
+    initialDelaySeconds: 15
+    periodSeconds: 15
+    timeoutSeconds: 3
+    failureThreshold: 3
+  readiness:
+    enabled: true
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+podDisruptionBudget:
+  enabled: false
+  # Set either minAvailable or maxUnavailable (defaults to maxUnavailable: 1 when both are empty).
+  minAvailable: ""
+  maxUnavailable: ""
+
+resources: {}
+  # requests:
+  #   cpu: "1"
+  #   memory: 2Gi
+  # limits:
+  #   cpu: "4"
+  #   memory: 8Gi
+
+env: []
+envFrom: []
+
+extraVolumes: []
+extraVolumeMounts: []
+
+extraInitContainers: []
+extraContainers: []
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+
+tests:
+  enabled: true
