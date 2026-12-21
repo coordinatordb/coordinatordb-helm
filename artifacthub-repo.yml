@@ -1,0 +1,7 @@
+# Artifact Hub repository metadata (https://artifacthub.io/docs/topics/repositories/#helm-charts-repositories)
+# Replace repositoryID after registering the repository on https://artifacthub.io
+# to enable the Verified Publisher badge.
+repositoryID: ""
+owners:
+  - name: CoordinatorDB
+    email: support@coordinatordb.com

@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-template:
+    name: Lint & Validate Manifests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Install kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz \
+            | tar -xz -C /usr/local/bin kubeconform
+          kubeconform -v
+
+      - name: Lint charts
+        run: |
+          make lint
+
+      - name: Validate rendered Kubernetes manifests with kubeconform
+        run: |
+          set -euo pipefail
+          for values in "" examples/values-standalone-auth.yaml examples/values-cluster.yaml examples/values-s3-tiering.yaml; do
+            if [ -n "$values" ]; then
+              echo "Validating with -f $values"
+              helm template coordinatordb charts/coordinatordb -n coordinatordb -f "$values" \
+                | kubeconform -strict -summary
+            else
+              echo "Validating default values"
+              helm template coordinatordb charts/coordinatordb -n coordinatordb \
+                | kubeconform -strict -summary
+            fi
+          done
+
+  e2e-kind:
+    name: E2E Test (kind)
+    needs: lint-and-template
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+
+      - name: Install standalone CoordinatorDB and run helm test
+        run: |
+          helm install coordinatordb charts/coordinatordb \
+            --namespace coordinatordb \
+            --create-namespace \
+            --set persistence.enabled=false \
+            --wait --timeout 3m
+          helm test coordinatordb -n coordinatordb --logs
+          helm uninstall coordinatordb -n coordinatordb
+
+      - name: Install 3-node clustered CoordinatorDB with HTTP proxy and run helm test
+        run: |
+          helm install coordinatordb-cluster charts/coordinatordb \
+            --namespace coordinatordb-cluster \
+            --create-namespace \
+            --set replicaCount=3 \
+            --set cluster.enabled=true \
+            --set httpProxy.enabled=true \
+            --set persistence.enabled=false \
+            --wait --timeout 5m
+          helm test coordinatordb-cluster -n coordinatordb-cluster --logs
+          kubectl exec -n coordinatordb-cluster coordinatordb-cluster-0 -c coordinatordb -- \
+            coordinator-db --query "SELECT shard_id, node_id, is_alive FROM system.nodes ORDER BY node_id"
+          helm uninstall coordinatordb-cluster -n coordinatordb-cluster
