@@ -5,6 +5,52 @@ entries:
       artifacthub.io/category: database
       artifacthub.io/changes: |
         - kind: security
+          description: Replace curl and shell-based probes, Helm tests, and cluster config rendering with native coordinator-db commands for distroless container compatibility.
+        - kind: changed
+          description: Update CoordinatorDB to 0.1.26, remove the render-config initContainer in cluster mode, and update optional httpProxy sidecar to nginx/nginx-unprivileged:1.28-alpine.
+      artifacthub.io/license: Elastic-2.0
+      artifacthub.io/links: |
+        - name: Documentation
+          url: https://coordinatordb.com/docs/overview
+        - name: Source Code
+          url: https://github.com/coordinatordb/coordinatordb
+      artifacthub.io/signKey: |
+        fingerprint: F9FBC9417F4069788F9D75DDF552964272FCC684
+        url: https://raw.githubusercontent.com/coordinatordb/coordinatordb-helm/main/pubkey.asc
+    apiVersion: v2
+    appVersion: 0.1.26
+    created: "2026-12-22T17:52:26.211263855Z"
+    description: High-performance columnar SQL database for trillions of rows - one
+      single binary, minimal RAM.
+    digest: ee38228c2aabffd298afba5fdc29ebb3e907871b21791473b3cfa6aefabf09eb
+    home: https://coordinatordb.com
+    icon: https://raw.githubusercontent.com/coordinatordb/coordinatordb/main/.github/assets/logo-light.png
+    keywords:
+    - coordinatordb
+    - database
+    - sql
+    - olap
+    - columnar
+    - analytics
+    - vector-search
+    - full-text-search
+    - time-series
+    kubeVersion: '>= 1.24.0-0'
+    maintainers:
+    - name: CoordinatorDB
+      url: https://github.com/coordinatordb
+    name: coordinatordb
+    sources:
+    - https://github.com/coordinatordb/coordinatordb
+    - https://github.com/coordinatordb/coordinatordb-helm
+    type: application
+    urls:
+    - https://github.com/coordinatordb/coordinatordb-helm/releases/download/coordinatordb-0.2.0/coordinatordb-0.2.0.tgz
+    version: 0.2.0
+  - annotations:
+      artifacthub.io/category: database
+      artifacthub.io/changes: |
+        - kind: security
           description: Sign Helm chart packages with GPG provenance (.prov) and publish the public signing key.
       artifacthub.io/license: Elastic-2.0
       artifacthub.io/links: |
@@ -86,4 +132,4 @@ entries:
     urls:
     - https://github.com/coordinatordb/coordinatordb-helm/releases/download/coordinatordb-0.1.0/coordinatordb-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-22T16:13:06.291489236Z"
+generated: "2026-12-22T17:52:26.211275124Z"
