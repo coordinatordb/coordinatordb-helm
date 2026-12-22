@@ -4,6 +4,50 @@ entries:
   - annotations:
       artifacthub.io/category: database
       artifacthub.io/changes: |
+        - kind: security
+          description: Sign Helm chart packages with GPG provenance (.prov) and publish the public signing key.
+      artifacthub.io/license: Elastic-2.0
+      artifacthub.io/links: |
+        - name: Documentation
+          url: https://coordinatordb.com/docs/overview
+        - name: Source Code
+          url: https://github.com/coordinatordb/coordinatordb
+      artifacthub.io/signKey: |
+        fingerprint: F9FBC9417F4069788F9D75DDF552964272FCC684
+        url: https://raw.githubusercontent.com/coordinatordb/coordinatordb-helm/main/pubkey.asc
+    apiVersion: v2
+    appVersion: 0.1.24
+    created: "2026-12-22T16:13:06.291482716Z"
+    description: High-performance columnar SQL database for trillions of rows - one
+      single binary, minimal RAM.
+    digest: 6cfd8dec19c59de4f1b54d4f1e266d4987b62e9f76ceebe7c6ff1b132d40c094
+    home: https://coordinatordb.com
+    icon: https://raw.githubusercontent.com/coordinatordb/coordinatordb/main/.github/assets/logo-light.png
+    keywords:
+    - coordinatordb
+    - database
+    - sql
+    - olap
+    - columnar
+    - analytics
+    - vector-search
+    - full-text-search
+    - time-series
+    kubeVersion: '>= 1.24.0-0'
+    maintainers:
+    - name: CoordinatorDB
+      url: https://github.com/coordinatordb
+    name: coordinatordb
+    sources:
+    - https://github.com/coordinatordb/coordinatordb
+    - https://github.com/coordinatordb/coordinatordb-helm
+    type: application
+    urls:
+    - https://github.com/coordinatordb/coordinatordb-helm/releases/download/coordinatordb-0.1.1/coordinatordb-0.1.1.tgz
+    version: 0.1.1
+  - annotations:
+      artifacthub.io/category: database
+      artifacthub.io/changes: |
         - kind: added
           description: Initial release of the official CoordinatorDB Helm chart with standalone and multi-shard Raft cluster support.
       artifacthub.io/license: Elastic-2.0
@@ -15,7 +59,8 @@ entries:
     apiVersion: v2
     appVersion: 0.1.24
     created: "2026-12-21T20:38:24.939375729Z"
-    description: High-performance columnar SQL database for trillions of rows - one single binary, minimal RAM.
+    description: High-performance columnar SQL database for trillions of rows - one
+      single binary, minimal RAM.
     digest: 6c30167aaba0934506cecd22323578517cd094d580fe3e3bfb844960f147406c
     home: https://coordinatordb.com
     icon: https://raw.githubusercontent.com/coordinatordb/coordinatordb/main/.github/assets/logo-light.png
@@ -41,4 +86,4 @@ entries:
     urls:
     - https://github.com/coordinatordb/coordinatordb-helm/releases/download/coordinatordb-0.1.0/coordinatordb-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-21T20:38:24.939380797Z"
+generated: "2026-12-22T16:13:06.291489236Z"
