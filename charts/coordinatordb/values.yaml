@@ -44,7 +44,7 @@ serviceAccount:
   annotations: {}
   name: ""
 
-# The CoordinatorDB container image runs as non-root user `coordinator` (UID/GID 10001).
+# The CoordinatorDB container image runs as non-root UID/GID 10001.
 podSecurityContext:
   runAsNonRoot: true
   runAsUser: 10001
@@ -77,11 +77,13 @@ headlessService:
 # Optional non-root nginx reverse-proxy sidecar to expose CoordinatorDB's loopback-only
 # HTTP SQL API and Playground (:24702) inside the cluster or via Ingress.
 # Always enable `auth` (`users.xml`) before exposing HTTP beyond localhost.
+# Note: This optional sidecar uses a third-party upstream image with its own
+# release and security-update lifecycle, independent of the CoordinatorDB image.
 httpProxy:
   enabled: false
   image:
-    repository: nginxinc/nginx-unprivileged
-    tag: "1.27-alpine"
+    repository: nginx/nginx-unprivileged
+    tag: "1.28-alpine"
     pullPolicy: IfNotPresent
   port: 8080
   clientMaxBodySize: "1g"
@@ -230,8 +232,9 @@ cluster:
     autoFailover: true
 
 # Container health probes.
-# Uses `curl` on loopback `/ping` when HTTP is enabled (since Kubernetes httpGet probes target Pod IP,
-# whereas CoordinatorDB binds HTTP to 127.0.0.1 by design). Falls back to TCP probe when HTTP is disabled.
+# Uses built-in `coordinator-db ping` on loopback `/ping` when HTTP is enabled (since Kubernetes
+# httpGet probes target Pod IP, whereas CoordinatorDB binds HTTP to 127.0.0.1 by design).
+# Falls back to TCP probe when HTTP is disabled.
 probes:
   startup:
     enabled: true

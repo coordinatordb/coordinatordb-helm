@@ -24,10 +24,12 @@ spec:
       securityContext:
         {{- toYaml .Values.securityContext | nindent 8 }}
       {{- if .Values.httpProxy.enabled }}
-      command:
-        - curl
-        - -fsS
+      args:
+        - ping
+        - --url
         - "http://{{ include "coordinatordb.fullname" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.service.httpPort }}/ping"
+        - --timeout
+        - "5"
       {{- else if and (not .Values.auth.enabled) (not .Values.tls.enabled) }}
       args:
         - --tcp
@@ -35,11 +37,12 @@ spec:
         - --query
         - "SELECT version()"
       {{- else }}
-      command:
-        - /bin/bash
-        - -ec
-        - |
-          exec 3<>/dev/tcp/{{ include "coordinatordb.fullname" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}/{{ .Values.service.nativePort }}
-          exec 3>&-
+      args:
+        - ping
+        - --tcp
+        - --addr
+        - "{{ include "coordinatordb.fullname" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.service.nativePort }}"
+        - --timeout
+        - "5"
       {{- end }}
 {{- end }}

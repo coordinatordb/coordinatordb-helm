@@ -110,72 +110,53 @@ data:
       <logger>
         <level>{{ .Values.config.logger.level }}</level>
       </logger>
+      {{- if .Values.cluster.enabled }}
+      {{- $fullname := include "coordinatordb.fullname" . }}
+      {{- $headlessDomain := printf "%s.%s.svc.%s" (include "coordinatordb.headlessServiceName" .) .Release.Namespace .Values.clusterDomain }}
+      {{- $nativePort := .Values.config.native.port }}
+      {{- $secretFile := printf "/etc/coordinatordb/cluster-secret/%s" .Values.cluster.existingSecretKey }}
+      <cluster>
+        <self>
+          <id>${POD_NAME}</id>
+          <address>${POD_NAME}.{{ $headlessDomain }}:{{ $nativePort }}</address>
+          <secret_file>{{ $secretFile }}</secret_file>
+          <role>primary</role>
+        </self>
+        <defaults>
+          <max_disk_usage_percent>{{ .Values.cluster.defaults.maxDiskUsagePercent }}</max_disk_usage_percent>
+          <placement>{{ .Values.cluster.defaults.placement }}</placement>
+          <on_node_error>{{ .Values.cluster.defaults.onNodeError }}</on_node_error>
+          <timeout_ms>{{ .Values.cluster.defaults.timeoutMs }}</timeout_ms>
+          <health_interval_ms>{{ .Values.cluster.defaults.healthIntervalMs }}</health_interval_ms>
+          <compression>{{ .Values.cluster.defaults.compression }}</compression>
+        </defaults>
+        <consensus>
+          <max_voters>{{ .Values.cluster.consensus.maxVoters }}</max_voters>
+          <auto_failover>{{ .Values.cluster.consensus.autoFailover }}</auto_failover>
+        </consensus>
+        <nodes>
+          {{- range $i := until (int .Values.replicaCount) }}
+          {{- $peerId := printf "%s-%d" $fullname $i }}
+          <node>
+            <id>{{ $peerId }}</id>
+            <address>{{ $peerId }}.{{ $headlessDomain }}:{{ $nativePort }}</address>
+            <secret_file>{{ $secretFile }}</secret_file>
+            {{- if and $.Values.tls.enabled $.Values.tls.peerTls }}
+            <tls>
+              <enabled>true</enabled>
+              <ca>/etc/coordinatordb/tls/{{ $.Values.tls.caFile }}</ca>
+            </tls>
+            {{- end }}
+          </node>
+          {{- end }}
+        </nodes>
+      </cluster>
+      {{- end }}
       {{- if .Values.config.extraXml }}
       {{- .Values.config.extraXml | trim | nindent 6 }}
       {{- end }}
     </coordinator>
     {{- end }}
-  {{- if .Values.cluster.enabled }}
-  render-config.sh: |
-    #!/bin/sh
-    set -eu
-
-    POD_NAME="${POD_NAME:?POD_NAME must be set}"
-    REPLICA_COUNT="{{ .Values.replicaCount }}"
-    FULLNAME="{{ include "coordinatordb.fullname" . }}"
-    HEADLESS_DOMAIN="{{ include "coordinatordb.headlessServiceName" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}"
-    NATIVE_PORT="{{ .Values.config.native.port }}"
-    SECRET_FILE="/etc/coordinatordb/cluster-secret/{{ .Values.cluster.existingSecretKey }}"
-
-    CLUSTER_SECRET="$(tr -d '\r\n' < "$SECRET_FILE" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')"
-
-    mkdir -p /run/coordinatordb
-    sed '/^<\/coordinator>$/d' /etc/coordinatordb/template/config.xml > /run/coordinatordb/config.xml
-
-    {
-      printf '  <cluster>\n'
-      printf '    <self>\n'
-      printf '      <id>%s</id>\n' "$POD_NAME"
-      printf '      <address>%s.%s:%s</address>\n' "$POD_NAME" "$HEADLESS_DOMAIN" "$NATIVE_PORT"
-      printf '      <secret>%s</secret>\n' "$CLUSTER_SECRET"
-      printf '      <role>primary</role>\n'
-      printf '    </self>\n'
-      printf '    <defaults>\n'
-      printf '      <max_disk_usage_percent>{{ .Values.cluster.defaults.maxDiskUsagePercent }}</max_disk_usage_percent>\n'
-      printf '      <placement>{{ .Values.cluster.defaults.placement }}</placement>\n'
-      printf '      <on_node_error>{{ .Values.cluster.defaults.onNodeError }}</on_node_error>\n'
-      printf '      <timeout_ms>{{ .Values.cluster.defaults.timeoutMs }}</timeout_ms>\n'
-      printf '      <health_interval_ms>{{ .Values.cluster.defaults.healthIntervalMs }}</health_interval_ms>\n'
-      printf '      <compression>{{ .Values.cluster.defaults.compression }}</compression>\n'
-      printf '    </defaults>\n'
-      printf '    <consensus>\n'
-      printf '      <max_voters>{{ .Values.cluster.consensus.maxVoters }}</max_voters>\n'
-      printf '      <auto_failover>{{ .Values.cluster.consensus.autoFailover }}</auto_failover>\n'
-      printf '    </consensus>\n'
-      printf '    <nodes>\n'
-      i=0
-      while [ "$i" -lt "$REPLICA_COUNT" ]; do
-        PEER_ID="${FULLNAME}-${i}"
-        if [ "$PEER_ID" != "$POD_NAME" ]; then
-          printf '      <node>\n'
-          printf '        <id>%s</id>\n' "$PEER_ID"
-          printf '        <address>%s.%s:%s</address>\n' "$PEER_ID" "$HEADLESS_DOMAIN" "$NATIVE_PORT"
-          printf '        <secret>%s</secret>\n' "$CLUSTER_SECRET"
-          {{- if and .Values.tls.enabled .Values.tls.peerTls }}
-          printf '        <tls>\n'
-          printf '          <enabled>true</enabled>\n'
-          printf '          <ca>/etc/coordinatordb/tls/{{ .Values.tls.caFile }}</ca>\n'
-          printf '        </tls>\n'
-          {{- end }}
-          printf '      </node>\n'
-        fi
-        i=$((i + 1))
-      done
-      printf '    </nodes>\n'
-      printf '  </cluster>\n'
-      printf '</coordinator>\n'
-    } >> /run/coordinatordb/config.xml
-  {{- end }}
   {{- if .Values.httpProxy.enabled }}
   nginx.conf: |
     worker_processes auto;

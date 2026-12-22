@@ -46,40 +46,9 @@ spec:
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      {{- if or .Values.cluster.enabled .Values.extraInitContainers }}
+      {{- with .Values.extraInitContainers }}
       initContainers:
-        {{- if .Values.cluster.enabled }}
-        - name: render-config
-          image: {{ include "coordinatordb.image" . }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command:
-            - /bin/sh
-            - /etc/coordinatordb/scripts/render-config.sh
-          env:
-            - name: POD_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.name
-          securityContext:
-            {{- toYaml .Values.securityContext | nindent 12 }}
-          volumeMounts:
-            - name: config
-              mountPath: /etc/coordinatordb/template/config.xml
-              subPath: config.xml
-              readOnly: true
-            - name: config
-              mountPath: /etc/coordinatordb/scripts/render-config.sh
-              subPath: render-config.sh
-              readOnly: true
-            - name: cluster-secret
-              mountPath: /etc/coordinatordb/cluster-secret
-              readOnly: true
-            - name: rendered-config
-              mountPath: /run/coordinatordb
-        {{- end }}
-        {{- with .Values.extraInitContainers }}
         {{- toYaml . | nindent 8 }}
-        {{- end }}
       {{- end }}
       containers:
         - name: coordinatordb
@@ -88,18 +57,22 @@ spec:
           args:
             - serve
             - --config
-            {{- if .Values.cluster.enabled }}
-            - /run/coordinatordb/config.xml
-            {{- else }}
             - /etc/coordinatordb/config.xml
-            {{- end }}
           ports:
             - name: native
               containerPort: {{ .Values.config.native.port }}
               protocol: TCP
-          {{- with .Values.env }}
+          {{- if or .Values.cluster.enabled .Values.env }}
           env:
+            {{- if .Values.cluster.enabled }}
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            {{- end }}
+            {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- with .Values.envFrom }}
           envFrom:
@@ -112,9 +85,12 @@ spec:
             {{- if .Values.config.http.enabled }}
             exec:
               command:
-                - curl
-                - -fsS
-                - http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }}/ping
+                - /usr/local/bin/coordinator-db
+                - ping
+                - --url
+                - "http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }}/ping"
+                - --timeout
+                - {{ .Values.probes.startup.timeoutSeconds | quote }}
             {{- else }}
             tcpSocket:
               port: native
@@ -129,9 +105,12 @@ spec:
             {{- if .Values.config.http.enabled }}
             exec:
               command:
-                - curl
-                - -fsS
-                - http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }}/ping
+                - /usr/local/bin/coordinator-db
+                - ping
+                - --url
+                - "http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }}/ping"
+                - --timeout
+                - {{ .Values.probes.liveness.timeoutSeconds | quote }}
             {{- else }}
             tcpSocket:
               port: native
@@ -146,9 +125,12 @@ spec:
             {{- if .Values.config.http.enabled }}
             exec:
               command:
-                - curl
-                - -fsS
-                - http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }}/ping
+                - /usr/local/bin/coordinator-db
+                - ping
+                - --url
+                - "http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }}/ping"
+                - --timeout
+                - {{ .Values.probes.readiness.timeoutSeconds | quote }}
             {{- else }}
             tcpSocket:
               port: native
@@ -167,14 +149,13 @@ spec:
               mountPath: /var/lib/coordinatordb
             - name: tmp
               mountPath: /tmp
-            {{- if .Values.cluster.enabled }}
-            - name: rendered-config
-              mountPath: /run/coordinatordb
-              readOnly: true
-            {{- else }}
             - name: config
               mountPath: /etc/coordinatordb/config.xml
               subPath: config.xml
+              readOnly: true
+            {{- if .Values.cluster.enabled }}
+            - name: cluster-secret
+              mountPath: /etc/coordinatordb/cluster-secret
               readOnly: true
             {{- end }}
             {{- if .Values.auth.enabled }}
@@ -255,8 +236,6 @@ spec:
           emptyDir: {}
         {{- end }}
         {{- if .Values.cluster.enabled }}
-        - name: rendered-config
-          emptyDir: {}
         - name: cluster-secret
           secret:
             secretName: {{ include "coordinatordb.clusterSecretName" . }}

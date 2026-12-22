@@ -33,6 +33,15 @@ jobs:
       - name: Lint charts
         run: |
           make lint
+          helm lint charts/coordinatordb --strict \
+            --set auth.enabled=true \
+            --set auth.existingSecret=test-auth \
+            --set httpProxy.enabled=false
+          helm lint charts/coordinatordb --strict \
+            -f examples/values-cluster.yaml \
+            --set tls.enabled=true \
+            --set tls.existingSecret=test-tls \
+            --set tls.peerTls=true
 
       - name: Validate rendered Kubernetes manifests with kubeconform
         run: |
@@ -48,6 +57,62 @@ jobs:
                 | kubeconform -strict -summary
             fi
           done
+          echo "Validating auth enabled without httpProxy (native TCP ping test branch)"
+          helm template coordinatordb charts/coordinatordb -n coordinatordb \
+            --set auth.enabled=true \
+            --set auth.existingSecret=test-auth \
+            --set httpProxy.enabled=false \
+            | kubeconform -strict -summary
+          echo "Validating cluster mode with TLS and peerTls"
+          helm template coordinatordb charts/coordinatordb -n coordinatordb \
+            -f examples/values-cluster.yaml \
+            --set tls.enabled=true \
+            --set tls.existingSecret=test-tls \
+            --set tls.peerTls=true \
+            | kubeconform -strict -summary
+          echo "Validating IPv6 loopback HTTP probes"
+          helm template coordinatordb charts/coordinatordb -n coordinatordb \
+            --set config.http.host=::1 \
+            | kubeconform -strict -summary
+          echo "Validating HTTP disabled (TCP socket probes)"
+          helm template coordinatordb charts/coordinatordb -n coordinatordb \
+            --set config.http.enabled=false \
+            | kubeconform -strict -summary
+
+      - name: Verify distroless probes, native cluster config, and test-connection branches
+        run: |
+          set -euo pipefail
+
+          # Standalone default: native ping probes and SQL connection test, no curl/shell
+          standalone="$(helm template coordinatordb charts/coordinatordb -n coordinatordb)"
+          grep -q '/usr/local/bin/coordinator-db' <<< "$standalone"
+          grep -q 'http://127.0.0.1:24702/ping' <<< "$standalone"
+          grep -q 'SELECT version()' <<< "$standalone"
+          ! grep -qE 'curl|/bin/sh|/bin/bash' <<< "$standalone"
+
+          # Cluster mode: static config.xml with <secret_file> and ${POD_NAME}, no render-config initContainer
+          cluster="$(helm template coordinatordb charts/coordinatordb -n coordinatordb -f examples/values-cluster.yaml)"
+          grep -q '<secret_file>/etc/coordinatordb/cluster-secret/secret</secret_file>' <<< "$cluster"
+          grep -q '<id>${POD_NAME}</id>' <<< "$cluster"
+          grep -q 'name: POD_NAME' <<< "$cluster"
+          grep -q 'mountPath: /etc/coordinatordb/cluster-secret' <<< "$cluster"
+          ! grep -qE 'render-config|rendered-config|curl|/bin/sh|/bin/bash' <<< "$cluster"
+
+          # Auth without httpProxy: test-connection uses coordinator-db ping --tcp --addr
+          auth_no_proxy="$(helm template coordinatordb charts/coordinatordb -n coordinatordb \
+            --set auth.enabled=true \
+            --set auth.existingSecret=test-auth \
+            --set httpProxy.enabled=false)"
+          grep -q -- '--tcp' <<< "$auth_no_proxy"
+          grep -q -- '--addr' <<< "$auth_no_proxy"
+          grep -q 'coordinatordb.coordinatordb.svc.cluster.local:24700' <<< "$auth_no_proxy"
+          ! grep -qE 'curl|/bin/sh|/bin/bash' <<< "$auth_no_proxy"
+
+          # Auth with httpProxy: test-connection uses coordinator-db ping --url
+          auth_with_proxy="$(helm template coordinatordb charts/coordinatordb -n coordinatordb \
+            -f examples/values-standalone-auth.yaml)"
+          grep -q 'http://coordinatordb.coordinatordb.svc.cluster.local:24702/ping' <<< "$auth_with_proxy"
+          ! grep -qE 'curl|/bin/sh|/bin/bash' <<< "$auth_with_proxy"
 
   e2e-kind:
     name: E2E Test (kind)
@@ -72,6 +137,19 @@ jobs:
             --wait --timeout 3m
           helm test coordinatordb -n coordinatordb --logs
           helm uninstall coordinatordb -n coordinatordb
+
+      - name: Install standalone CoordinatorDB with auth (without HTTP proxy) and run helm test
+        run: |
+          helm install coordinatordb-auth charts/coordinatordb \
+            --namespace coordinatordb-auth \
+            --create-namespace \
+            --set persistence.enabled=false \
+            --set auth.enabled=true \
+            --set httpProxy.enabled=false \
+            --set-string 'auth.usersXml=<coordinator><users><user><name>admin</name><password_sha256>9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</password_sha256><admin>true</admin></user></users></coordinator>' \
+            --wait --timeout 3m
+          helm test coordinatordb-auth -n coordinatordb-auth --logs
+          helm uninstall coordinatordb-auth -n coordinatordb-auth
 
       - name: Install 3-node clustered CoordinatorDB with HTTP proxy and run helm test
         run: |

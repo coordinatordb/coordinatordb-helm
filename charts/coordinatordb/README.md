@@ -30,11 +30,11 @@ helm install coordinatordb coordinatordb/coordinatordb \
 
 ## Security & Architecture Notes
 
-- **Non-root by default**: Runs as `UID/GID 10001` (`coordinator`) with `readOnlyRootFilesystem: true` and all Linux capabilities dropped.
+- **Non-root by default**: Runs as non-root `UID/GID 10001` on a minimal distroless runtime image with `readOnlyRootFilesystem: true` and all Linux capabilities dropped.
 - **Loopback-only HTTP by design**: CoordinatorDB restricts its built-in HTTP listener (`:24702`) to loopback (`127.0.0.1`).
-  - Health probes use `curl -fsS http://127.0.0.1:24702/ping` inside the container (or a TCP probe on `:24700` when HTTP is disabled).
-  - To access the HTTP SQL API (Go, JS/TS, Rust, JDBC clients) or Browser Playground from other pods or an Ingress, enable `httpProxy.enabled=true` **together with `auth.enabled=true` (`users.xml`)**. The chart deploys a non-root `nginx-unprivileged` sidecar with proxy buffering disabled and WebSocket support for `/play`.
-- **Multi-shard Raft Cluster**: Set `replicaCount: 3` (or `5`) and `cluster.enabled: true`. An init container using the same `coordinatordb` image renders a per-pod `config.xml` with stable headless DNS peer addresses (`<pod>.<headless-svc>.<ns>.svc.cluster.local:24700`) and mounts the inter-node secret from a Kubernetes `Secret`.
+  - Health probes use built-in `coordinator-db ping --url http://127.0.0.1:24702/ping` inside the container (or a TCP probe on `:24700` when HTTP is disabled).
+  - To access the HTTP SQL API (Go, JS/TS, Rust, JDBC clients) or Browser Playground from other pods or an Ingress, enable `httpProxy.enabled=true` **together with `auth.enabled=true` (`users.xml`)**. The chart deploys a non-root `nginx/nginx-unprivileged` sidecar with proxy buffering disabled and WebSocket support for `/play` (note: this optional third-party sidecar image has its own upstream security lifecycle).
+- **Multi-shard Raft Cluster**: Set `replicaCount: 3` (or `5`) and `cluster.enabled: true`. All pods mount the same static read-only `config.xml` from the ConfigMap and read the inter-node secret directly via `<secret_file>` from a mounted Kubernetes `Secret`. CoordinatorDB natively expands `${POD_NAME}` in `<self><id>` and `<self><address>` and automatically excludes itself from the shared `<nodes>` peer list (`<pod>.<headless-svc>.<ns>.svc.cluster.local:24700`) without an init container or shell scripts (requires CoordinatorDB `>= 0.1.26`).
 
 ## Key Configuration Values
 
@@ -49,7 +49,7 @@ helm install coordinatordb coordinatordb/coordinatordb \
 | `service.type` | `ClusterIP` | Kubernetes Service type (`ClusterIP`, `NodePort`, `LoadBalancer`) |
 | `service.nativePort` | `24700` | Native TCP / TLS protocol port |
 | `service.httpPort` | `24702` | HTTP Service port (exposed only when `httpProxy.enabled=true`) |
-| `httpProxy.enabled` | `false` | Deploy an `nginx-unprivileged` reverse-proxy sidecar forwarding to `127.0.0.1:24702` |
+| `httpProxy.enabled` | `false` | Deploy a non-root `nginx/nginx-unprivileged` reverse-proxy sidecar forwarding to `127.0.0.1:24702` |
 | `ingress.enabled` | `false` | Create an Ingress targeting the HTTP proxy sidecar (`httpProxy.enabled` must be `true`) |
 | `auth.enabled` | `false` | Mount `users.xml` from a Kubernetes `Secret` and wire `<security><users_file>` |
 | `auth.existingSecret` | `""` | Pre-existing Secret containing `users.xml` |
