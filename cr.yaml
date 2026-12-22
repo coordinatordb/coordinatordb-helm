@@ -1,2 +1,4 @@
 pages-branch: gh-pages
 skip-existing: true
+sign: true
+key: "coordinatordbhq@gmail.com"

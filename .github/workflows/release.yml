@@ -52,6 +52,22 @@ jobs:
             git checkout "$ORIG_REF"
           fi
 
+      - name: Prepare GPG key for chart signing
+        env:
+          GPG_KEYRING_BASE64: "${{ secrets.GPG_KEYRING_BASE64 }}"
+          GPG_PASSPHRASE: "${{ secrets.GPG_PASSPHRASE }}"
+        run: |
+          set -euo pipefail
+          GPG_DIR="$(mktemp -d)"
+          chmod 700 "$GPG_DIR"
+          printf '%s' "$GPG_KEYRING_BASE64" | base64 -d > "$GPG_DIR/secring.gpg"
+          printf '%s' "$GPG_PASSPHRASE" > "$GPG_DIR/passphrase"
+          chmod 600 "$GPG_DIR/secring.gpg" "$GPG_DIR/passphrase"
+          echo "CR_GPG_DIR=$GPG_DIR" >> "$GITHUB_ENV"
+          echo "CR_KEYRING=$GPG_DIR/secring.gpg" >> "$GITHUB_ENV"
+          echo "CR_PASSPHRASE_FILE=$GPG_DIR/passphrase" >> "$GITHUB_ENV"
+          echo "CR_KEY=coordinatordbhq@gmail.com" >> "$GITHUB_ENV"
+
       - name: Publish to GitHub Releases & GitHub Pages (chart-releaser)
         id: cr
         uses: helm/chart-releaser-action@v1.7.0
@@ -78,6 +94,15 @@ jobs:
               echo "Chart ${chart_name}:${version} already exists in ${OCI_BASE}, skipping."
               continue
             fi
-            pkg_file="$(helm package "$chart_dir" -d .oci-packages | awk '{ print $NF }')"
+            pkg_file="$(helm package "$chart_dir" -d .oci-packages \
+              --sign \
+              --key "$CR_KEY" \
+              --keyring "$CR_KEYRING" \
+              --passphrase-file "$CR_PASSPHRASE_FILE" \
+              | awk '{ print $NF }')"
             helm push "$pkg_file" "$OCI_BASE"
           done
+
+      - name: Clean up temporary GPG files
+        if: always() && env.CR_GPG_DIR != ''
+        run: rm -rf "$CR_GPG_DIR"
