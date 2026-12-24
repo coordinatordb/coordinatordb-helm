@@ -232,7 +232,7 @@ cluster:
     autoFailover: true
 
 # Container health probes.
-# Uses built-in `coordinator-db ping` on loopback `/ping` when HTTP is enabled (since Kubernetes
+# Uses built-in `coordinatordb ping` on loopback `/ping` when HTTP is enabled (since Kubernetes
 # httpGet probes target Pod IP, whereas CoordinatorDB binds HTTP to 127.0.0.1 by design).
 # Falls back to TCP probe when HTTP is disabled.
 probes:

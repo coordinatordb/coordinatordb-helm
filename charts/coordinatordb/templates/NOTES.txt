@@ -4,7 +4,7 @@ CoordinatorDB has been deployed!
    kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
 
 2. Open the interactive SQL CLI inside pod 0:
-   kubectl exec -it -n {{ .Release.Namespace }} {{ include "coordinatordb.fullname" . }}-0 -c coordinatordb -- coordinator-db client
+   kubectl exec -it -n {{ .Release.Namespace }} {{ include "coordinatordb.fullname" . }}-0 -c coordinatordb -- coordinatordb client
 
 3. Connect over native TCP from inside the cluster:
    {{ include "coordinatordb.fullname" . }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.service.nativePort }}
@@ -22,13 +22,13 @@ CoordinatorDB has been deployed!
 
 4. Forward the native TCP port locally for development:
    kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "coordinatordb.fullname" . }} {{ .Values.service.nativePort }}:{{ .Values.service.nativePort }}
-   coordinator-db --tcp 'coordinatordb://default@127.0.0.1:{{ .Values.service.nativePort }}/default' --query "SELECT version()"
+   coordinatordb --tcp 'coordinatordb://default@127.0.0.1:{{ .Values.service.nativePort }}/default' --query "SELECT version()"
 {{- end }}
 {{- if .Values.cluster.enabled }}
 
 5. Verify multi-shard cluster & Raft metastore health:
    kubectl exec -n {{ .Release.Namespace }} {{ include "coordinatordb.fullname" . }}-0 -c coordinatordb -- \
-     coordinator-db --query "SELECT shard_id, node_id, address, role, is_alive, metastore_role FROM system.nodes ORDER BY node_id"
+     coordinatordb --query "SELECT shard_id, node_id, address, role, is_alive, metastore_role FROM system.nodes ORDER BY node_id"
 {{- end }}
 {{- if not .Values.persistence.enabled }}
 

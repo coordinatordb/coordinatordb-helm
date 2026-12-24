@@ -54,7 +54,7 @@ helm install coordinatordb coordinatordb/coordinatordb \
 helm test coordinatordb -n coordinatordb
 
 # Open interactive SQL CLI inside the pod
-kubectl exec -it -n coordinatordb coordinatordb-0 -c coordinatordb -- coordinator-db client
+kubectl exec -it -n coordinatordb coordinatordb-0 -c coordinatordb -- coordinatordb client
 ```
 
 ## Example Configurations

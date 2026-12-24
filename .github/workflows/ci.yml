@@ -85,7 +85,7 @@ jobs:
 
           # Standalone default: native ping probes and SQL connection test, no curl/shell
           standalone="$(helm template coordinatordb charts/coordinatordb -n coordinatordb)"
-          grep -q '/usr/local/bin/coordinator-db' <<< "$standalone"
+          grep -q '/usr/local/bin/coordinatordb' <<< "$standalone"
           grep -q 'http://127.0.0.1:24702/ping' <<< "$standalone"
           grep -q 'SELECT version()' <<< "$standalone"
           ! grep -qE 'curl|/bin/sh|/bin/bash' <<< "$standalone"
@@ -98,7 +98,7 @@ jobs:
           grep -q 'mountPath: /etc/coordinatordb/cluster-secret' <<< "$cluster"
           ! grep -qE 'render-config|rendered-config|curl|/bin/sh|/bin/bash' <<< "$cluster"
 
-          # Auth without httpProxy: test-connection uses coordinator-db ping --tcp --addr
+          # Auth without httpProxy: test-connection uses coordinatordb ping --tcp --addr
           auth_no_proxy="$(helm template coordinatordb charts/coordinatordb -n coordinatordb \
             --set auth.enabled=true \
             --set auth.existingSecret=test-auth \
@@ -108,7 +108,7 @@ jobs:
           grep -q 'coordinatordb.coordinatordb.svc.cluster.local:24700' <<< "$auth_no_proxy"
           ! grep -qE 'curl|/bin/sh|/bin/bash' <<< "$auth_no_proxy"
 
-          # Auth with httpProxy: test-connection uses coordinator-db ping --url
+          # Auth with httpProxy: test-connection uses coordinatordb ping --url
           auth_with_proxy="$(helm template coordinatordb charts/coordinatordb -n coordinatordb \
             -f examples/values-standalone-auth.yaml)"
           grep -q 'http://coordinatordb.coordinatordb.svc.cluster.local:24702/ping' <<< "$auth_with_proxy"
@@ -163,5 +163,5 @@ jobs:
             --wait --timeout 5m
           helm test coordinatordb-cluster -n coordinatordb-cluster --logs
           kubectl exec -n coordinatordb-cluster coordinatordb-cluster-0 -c coordinatordb -- \
-            coordinator-db --query "SELECT shard_id, node_id, is_alive FROM system.nodes ORDER BY node_id"
+            coordinatordb --query "SELECT shard_id, node_id, is_alive FROM system.nodes ORDER BY node_id"
           helm uninstall coordinatordb-cluster -n coordinatordb-cluster

@@ -36,6 +36,6 @@ annotations:
     url: https://raw.githubusercontent.com/coordinatordb/coordinatordb-helm/main/pubkey.asc
   artifacthub.io/changes: |
     - kind: security
-      description: Replace curl and shell-based probes, Helm tests, and cluster config rendering with native coordinator-db commands for distroless container compatibility.
+      description: Replace curl and shell-based probes, Helm tests, and cluster config rendering with native coordinatordb commands for distroless container compatibility.
     - kind: changed
       description: Update CoordinatorDB to 0.1.26, remove the render-config initContainer in cluster mode, and update optional httpProxy sidecar to nginx/nginx-unprivileged:1.28-alpine.

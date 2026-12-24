@@ -32,7 +32,7 @@ helm install coordinatordb coordinatordb/coordinatordb \
 
 - **Non-root by default**: Runs as non-root `UID/GID 10001` on a minimal distroless runtime image with `readOnlyRootFilesystem: true` and all Linux capabilities dropped.
 - **Loopback-only HTTP by design**: CoordinatorDB restricts its built-in HTTP listener (`:24702`) to loopback (`127.0.0.1`).
-  - Health probes use built-in `coordinator-db ping --url http://127.0.0.1:24702/ping` inside the container (or a TCP probe on `:24700` when HTTP is disabled).
+  - Health probes use built-in `coordinatordb ping --url http://127.0.0.1:24702/ping` inside the container (or a TCP probe on `:24700` when HTTP is disabled).
   - To access the HTTP SQL API (Go, JS/TS, Rust, JDBC clients) or Browser Playground from other pods or an Ingress, enable `httpProxy.enabled=true` **together with `auth.enabled=true` (`users.xml`)**. The chart deploys a non-root `nginx/nginx-unprivileged` sidecar with proxy buffering disabled and WebSocket support for `/play` (note: this optional third-party sidecar image has its own upstream security lifecycle).
 - **Multi-shard Raft Cluster**: Set `replicaCount: 3` (or `5`) and `cluster.enabled: true`. All pods mount the same static read-only `config.xml` from the ConfigMap and read the inter-node secret directly via `<secret_file>` from a mounted Kubernetes `Secret`. CoordinatorDB natively expands `${POD_NAME}` in `<self><id>` and `<self><address>` and automatically excludes itself from the shared `<nodes>` peer list (`<pod>.<headless-svc>.<ns>.svc.cluster.local:24700`) without an init container or shell scripts (requires CoordinatorDB `>= 0.1.26`).
 

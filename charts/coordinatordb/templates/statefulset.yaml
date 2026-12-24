@@ -85,7 +85,7 @@ spec:
             {{- if .Values.config.http.enabled }}
             exec:
               command:
-                - /usr/local/bin/coordinator-db
+                - /usr/local/bin/coordinatordb
                 - ping
                 - --url
                 - "http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }}/ping"
@@ -105,7 +105,7 @@ spec:
             {{- if .Values.config.http.enabled }}
             exec:
               command:
-                - /usr/local/bin/coordinator-db
+                - /usr/local/bin/coordinatordb
                 - ping
                 - --url
                 - "http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }}/ping"
@@ -125,7 +125,7 @@ spec:
             {{- if .Values.config.http.enabled }}
             exec:
               command:
-                - /usr/local/bin/coordinator-db
+                - /usr/local/bin/coordinatordb
                 - ping
                 - --url
                 - "http://{{ include "coordinatordb.httpLoopbackAddr" . }}:{{ .Values.config.http.port }}/ping"
