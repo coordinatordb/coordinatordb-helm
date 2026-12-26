@@ -1,8 +1,16 @@
-# Single-node CoordinatorDB with RBAC authentication (`users.xml`),
+# Single-node CoordinatorDB with SQL RBAC initial admin bootstrap,
 # HTTP reverse-proxy sidecar (:24702), and HTTPS Ingress.
 #
-# Generate password SHA-256 hash:
-#   printf '%s' 'your-strong-password' | shasum -a 256
+# On first start (when 0 SQL users exist), CoordinatorDB bootstraps the initial
+# ADMIN user from COORDINATORDB_ADMIN_USER and COORDINATORDB_ADMIN_PASSWORD_FILE
+# (hashed with salted Argon2id). Subsequent restarts ignore these variables.
+#
+# After first boot, manage additional users, roles, and privileges live via SQL:
+#   CREATE ROLE reader;
+#   GRANT SELECT ON *.* TO reader;
+#   CREATE USER app WITH PASSWORD 'strong-app-password' ROLE reader;
+# In multi-shard clusters, all SQL RBAC changes replicate automatically via the
+# embedded Raft metastore with zero restarts.
 
 replicaCount: 1
 
@@ -30,26 +38,12 @@ config:
 
 auth:
   enabled: true
-  # In production with GitOps / External Secrets, prefer `existingSecret` instead of inline `usersXml`.
-  usersXml: |
-    <coordinator>
-      <roles>
-        <role>
-          <name>reader</name>
-          <select>
-            <table>*.*</table>
-          </select>
-        </role>
-      </roles>
-      <users>
-        <user>
-          <name>admin</name>
-          <!-- Replace with your own SHA-256 hex digest -->
-          <password_sha256>9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</password_sha256>
-          <admin>true</admin>
-        </user>
-      </users>
-    </coordinator>
+  adminUser: admin
+  # In production with GitOps / External Secrets, leave `adminPassword` empty
+  # and reference a pre-existing Secret via `existingSecret` + `existingSecretPasswordKey`.
+  adminPassword: "change-me-on-first-boot"
+  existingSecret: ""
+  existingSecretPasswordKey: admin-password
 
 httpProxy:
   enabled: true

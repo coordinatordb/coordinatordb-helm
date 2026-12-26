@@ -28,8 +28,8 @@ spec:
         {{- end }}
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
-        {{- if or .Values.auth.usersXml .Values.cluster.sharedSecret }}
-        checksum/secret: {{ printf "%s:%s" .Values.auth.usersXml .Values.cluster.sharedSecret | sha256sum }}
+        {{- if or (and .Values.auth.enabled (empty .Values.auth.existingSecret) .Values.auth.adminPassword) (and .Values.cluster.enabled (empty .Values.cluster.existingSecret) .Values.cluster.sharedSecret) }}
+        checksum/secret: {{ printf "%s:%s" (ternary .Values.auth.adminPassword "" (and .Values.auth.enabled (empty .Values.auth.existingSecret))) (ternary .Values.cluster.sharedSecret "" (and .Values.cluster.enabled (empty .Values.cluster.existingSecret))) | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
@@ -62,13 +62,19 @@ spec:
             - name: native
               containerPort: {{ .Values.config.native.port }}
               protocol: TCP
-          {{- if or .Values.cluster.enabled .Values.env }}
+          {{- if or .Values.cluster.enabled .Values.auth.enabled .Values.env }}
           env:
             {{- if .Values.cluster.enabled }}
             - name: POD_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            {{- end }}
+            {{- if .Values.auth.enabled }}
+            - name: COORDINATORDB_ADMIN_USER
+              value: {{ .Values.auth.adminUser | quote }}
+            - name: COORDINATORDB_ADMIN_PASSWORD_FILE
+              value: /etc/coordinatordb/secrets/admin-password
             {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
@@ -159,8 +165,8 @@ spec:
               readOnly: true
             {{- end }}
             {{- if .Values.auth.enabled }}
-            - name: auth
-              mountPath: /etc/coordinatordb/auth
+            - name: auth-secret
+              mountPath: /etc/coordinatordb/secrets
               readOnly: true
             {{- end }}
             {{- if .Values.tls.enabled }}
@@ -244,12 +250,12 @@ spec:
                 path: {{ .Values.cluster.existingSecretKey }}
         {{- end }}
         {{- if .Values.auth.enabled }}
-        - name: auth
+        - name: auth-secret
           secret:
             secretName: {{ include "coordinatordb.authSecretName" . }}
             items:
-              - key: {{ .Values.auth.existingSecretKey }}
-                path: {{ .Values.auth.existingSecretKey }}
+              - key: {{ .Values.auth.existingSecretPasswordKey }}
+                path: admin-password
         {{- end }}
         {{- if .Values.tls.enabled }}
         - name: tls

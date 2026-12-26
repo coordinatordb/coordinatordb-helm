@@ -61,7 +61,7 @@ kubectl exec -it -n coordinatordb coordinatordb-0 -c coordinatordb -- coordinato
 
 Ready-to-use `values.yaml` overlays live in [`examples/`](examples/):
 
-- [`examples/values-standalone-auth.yaml`](examples/values-standalone-auth.yaml) — Single node with `users.xml` RBAC, HTTP reverse-proxy sidecar (`:24702`), and Ingress.
+- [`examples/values-standalone-auth.yaml`](examples/values-standalone-auth.yaml) — Single node with SQL RBAC initial admin bootstrap, HTTP reverse-proxy sidecar (`:24702`), and Ingress.
 - [`examples/values-cluster.yaml`](examples/values-cluster.yaml) — 3-node equal-peer multi-shard cluster with embedded Raft metastore, `PodDisruptionBudget`, and pod anti-affinity.
 - [`examples/values-s3-tiering.yaml`](examples/values-s3-tiering.yaml) — Cloud-tiered storage policy using S3/R2 with a ServiceAccount (IRSA / Workload Identity).
 

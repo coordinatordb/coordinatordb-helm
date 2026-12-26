@@ -87,6 +87,16 @@
         }
       }
     },
+    "auth": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "adminUser": { "type": "string", "minLength": 1 },
+        "adminPassword": { "type": "string" },
+        "existingSecret": { "type": "string" },
+        "existingSecretPasswordKey": { "type": "string", "minLength": 1 }
+      }
+    },
     "cluster": {
       "type": "object",
       "properties": {

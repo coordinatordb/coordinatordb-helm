@@ -76,7 +76,7 @@ headlessService:
 
 # Optional non-root nginx reverse-proxy sidecar to expose CoordinatorDB's loopback-only
 # HTTP SQL API and Playground (:24702) inside the cluster or via Ingress.
-# Always enable `auth` (`users.xml`) before exposing HTTP beyond localhost.
+# Always enable `auth` (SQL RBAC admin bootstrap) before exposing HTTP beyond localhost.
 # Note: This optional sidecar uses a third-party upstream image with its own
 # release and security-update lifecycle, independent of the CoordinatorDB image.
 httpProxy:
@@ -189,14 +189,25 @@ config:
     # One of: none, fatal, error, warning, information, debug
     level: information
 
-# Authentication and RBAC (`users.xml`), mounted from a Kubernetes Secret.
+# Initial SQL RBAC administrator bootstrap credentials.
+# On first boot against an empty database (0 users), CoordinatorDB creates the
+# initial SQL ADMIN user using COORDINATORDB_ADMIN_USER and
+# COORDINATORDB_ADMIN_PASSWORD_FILE (hashed with salted Argon2id) and ignores
+# these variables on subsequent restarts.
+# Manage additional users, roles, and privileges live via SQL RBAC
+# (`CREATE USER`, `CREATE ROLE`, `GRANT`, `REVOKE`), automatically replicated
+# across clusters by the embedded Raft metastore with zero restarts.
 auth:
   enabled: false
-  # Reference a pre-existing Secret containing `users.xml` (recommended for GitOps / Vault / ESO).
+  # Initial SQL ADMIN username passed via COORDINATORDB_ADMIN_USER.
+  adminUser: admin
+  # Inline initial admin password stored in a chart-managed Secret when `existingSecret` is empty.
+  # Ignored on restarts once at least one SQL user exists.
+  adminPassword: ""
+  # Reference a pre-existing Secret containing the initial admin password (recommended for GitOps / Vault / ESO).
   existingSecret: ""
-  existingSecretKey: users.xml
-  # Inline `users.xml` content stored in a chart-managed Secret when `existingSecret` is empty.
-  usersXml: ""
+  # Key inside `existingSecret` (or the chart-managed Secret) holding the initial admin password.
+  existingSecretPasswordKey: admin-password
 
 # Native TCP TLS (`<native><tls>`) using a standard `kubernetes.io/tls` or cert-manager Secret.
 tls:

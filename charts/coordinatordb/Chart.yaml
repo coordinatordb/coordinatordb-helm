@@ -2,8 +2,8 @@ apiVersion: v2
 name: coordinatordb
 description: High-performance columnar SQL database for trillions of rows - one single binary, minimal RAM.
 type: application
-version: 0.2.0
-appVersion: "0.1.26"
+version: 0.3.0
+appVersion: "0.1.40"
 kubeVersion: ">= 1.24.0-0"
 home: https://coordinatordb.com
 icon: https://raw.githubusercontent.com/coordinatordb/coordinatordb/main/.github/assets/logo-light.png
@@ -35,7 +35,7 @@ annotations:
     fingerprint: F9FBC9417F4069788F9D75DDF552964272FCC684
     url: https://raw.githubusercontent.com/coordinatordb/coordinatordb-helm/main/pubkey.asc
   artifacthub.io/changes: |
-    - kind: security
-      description: Replace curl and shell-based probes, Helm tests, and cluster config rendering with native coordinatordb commands for distroless container compatibility.
     - kind: changed
-      description: Update CoordinatorDB to 0.1.26, remove the render-config initContainer in cluster mode, and update optional httpProxy sidecar to nginx/nginx-unprivileged:1.28-alpine.
+      description: Update CoordinatorDB to 0.1.40 and switch authentication bootstrap to SQL RBAC admin credentials (COORDINATORDB_ADMIN_USER and COORDINATORDB_ADMIN_PASSWORD_FILE).
+    - kind: removed
+      description: Remove legacy XML authentication file values and config wiring in favor of live SQL RBAC (CREATE USER, CREATE ROLE, GRANT) replicated via the embedded Raft metastore.

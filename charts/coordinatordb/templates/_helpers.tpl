@@ -79,7 +79,7 @@ Container image reference.
 {{- end -}}
 
 {{/*
-Managed Secret name for auth users.xml and/or cluster shared secret.
+Managed Secret name for auth admin bootstrap password and/or cluster shared secret.
 */}}
 {{- define "coordinatordb.secretName" -}}
 {{- printf "%s-secret" (include "coordinatordb.fullname" .) | trunc 63 | trimSuffix "-" -}}
@@ -97,7 +97,7 @@ true
 {{- end -}}
 
 {{/*
-Secret name holding users.xml.
+Secret name holding the initial SQL admin bootstrap password.
 */}}
 {{- define "coordinatordb.authSecretName" -}}
 {{- if .Values.auth.existingSecret -}}
@@ -142,8 +142,20 @@ Validate interdependent values early so misconfigurations fail cleanly at templa
 {{- if and .Values.tls.enabled (empty .Values.tls.existingSecret) -}}
 {{- fail "tls.enabled requires tls.existingSecret to reference a Kubernetes TLS Secret." -}}
 {{- end -}}
-{{- if and .Values.auth.enabled (empty .Values.auth.existingSecret) (empty .Values.auth.usersXml) -}}
-{{- fail "auth.enabled requires either auth.existingSecret or auth.usersXml." -}}
+{{- if and .Values.auth.enabled (empty .Values.auth.existingSecret) (empty .Values.auth.adminPassword) -}}
+{{- fail "auth.enabled requires either auth.existingSecret or auth.adminPassword." -}}
+{{- end -}}
+{{- if and .Values.auth.enabled (empty .Values.auth.adminUser) -}}
+{{- fail "auth.enabled requires a non-empty auth.adminUser." -}}
+{{- end -}}
+{{- if and .Values.auth.enabled (eq .Values.auth.adminUser "__node__") -}}
+{{- fail "auth.adminUser cannot use the reserved internal username '__node__'." -}}
+{{- end -}}
+{{- if and .Values.auth.enabled (empty .Values.auth.existingSecretPasswordKey) -}}
+{{- fail "auth.enabled requires a non-empty auth.existingSecretPasswordKey." -}}
+{{- end -}}
+{{- if and .Values.auth.enabled (empty .Values.auth.existingSecret) .Values.cluster.enabled (empty .Values.cluster.existingSecret) (eq .Values.auth.existingSecretPasswordKey .Values.cluster.existingSecretKey) -}}
+{{- fail "auth.existingSecretPasswordKey and cluster.existingSecretKey must differ when both use the chart-managed Secret." -}}
 {{- end -}}
 {{- if and .Values.cluster.enabled (lt (int .Values.replicaCount) 2) -}}
 {{- fail "cluster.enabled requires replicaCount >= 2 (3 or 5 recommended for Raft quorum)." -}}

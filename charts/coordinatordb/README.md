@@ -33,8 +33,9 @@ helm install coordinatordb coordinatordb/coordinatordb \
 - **Non-root by default**: Runs as non-root `UID/GID 10001` on a minimal distroless runtime image with `readOnlyRootFilesystem: true` and all Linux capabilities dropped.
 - **Loopback-only HTTP by design**: CoordinatorDB restricts its built-in HTTP listener (`:24702`) to loopback (`127.0.0.1`).
   - Health probes use built-in `coordinatordb ping --url http://127.0.0.1:24702/ping` inside the container (or a TCP probe on `:24700` when HTTP is disabled).
-  - To access the HTTP SQL API (Go, JS/TS, Rust, JDBC clients) or Browser Playground from other pods or an Ingress, enable `httpProxy.enabled=true` **together with `auth.enabled=true` (`users.xml`)**. The chart deploys a non-root `nginx/nginx-unprivileged` sidecar with proxy buffering disabled and WebSocket support for `/play` (note: this optional third-party sidecar image has its own upstream security lifecycle).
-- **Multi-shard Raft Cluster**: Set `replicaCount: 3` (or `5`) and `cluster.enabled: true`. All pods mount the same static read-only `config.xml` from the ConfigMap and read the inter-node secret directly via `<secret_file>` from a mounted Kubernetes `Secret`. CoordinatorDB natively expands `${POD_NAME}` in `<self><id>` and `<self><address>` and automatically excludes itself from the shared `<nodes>` peer list (`<pod>.<headless-svc>.<ns>.svc.cluster.local:24700`) without an init container or shell scripts (requires CoordinatorDB `>= 0.1.26`).
+  - To access the HTTP SQL API (Go, JS/TS, Rust, JDBC clients) or Browser Playground from other pods or an Ingress, enable `httpProxy.enabled=true` **together with `auth.enabled=true`**. The chart deploys a non-root `nginx/nginx-unprivileged` sidecar with proxy buffering disabled and WebSocket support for `/play` (note: this optional third-party sidecar image has its own upstream security lifecycle).
+- **SQL RBAC Authentication (zero-restart, Raft-replicated)**: Set `auth.enabled=true` with `auth.existingSecret` (recommended for GitOps) or `auth.adminPassword` to bootstrap the initial SQL `ADMIN` account on first boot (requires CoordinatorDB `>= 0.1.40`). The chart mounts the Secret key read-only at `/etc/coordinatordb/secrets/admin-password` and sets `COORDINATORDB_ADMIN_USER` and `COORDINATORDB_ADMIN_PASSWORD_FILE`. CoordinatorDB hashes the initial password with salted `Argon2id` once when the database has 0 users and safely ignores these variables on subsequent restarts. Manage all additional users, roles, and privileges live with SQL (`CREATE USER`, `CREATE ROLE`, `GRANT`, `REVOKE`); in multi-shard clusters, RBAC changes replicate automatically via the embedded Raft metastore with zero restarts.
+- **Multi-shard Raft Cluster**: Set `replicaCount: 3` (or `5`) and `cluster.enabled: true`. All pods mount the same static read-only `config.xml` from the ConfigMap and read the inter-node secret directly via `<secret_file>` from a mounted Kubernetes `Secret`. CoordinatorDB natively expands `${POD_NAME}` in `<self><id>` and `<self><address>` and automatically excludes itself from the shared `<nodes>` peer list (`<pod>.<headless-svc>.<ns>.svc.cluster.local:24700`) without an init container or shell scripts.
 
 ## Key Configuration Values
 
@@ -51,9 +52,11 @@ helm install coordinatordb coordinatordb/coordinatordb \
 | `service.httpPort` | `24702` | HTTP Service port (exposed only when `httpProxy.enabled=true`) |
 | `httpProxy.enabled` | `false` | Deploy a non-root `nginx/nginx-unprivileged` reverse-proxy sidecar forwarding to `127.0.0.1:24702` |
 | `ingress.enabled` | `false` | Create an Ingress targeting the HTTP proxy sidecar (`httpProxy.enabled` must be `true`) |
-| `auth.enabled` | `false` | Mount `users.xml` from a Kubernetes `Secret` and wire `<security><users_file>` |
-| `auth.existingSecret` | `""` | Pre-existing Secret containing `users.xml` |
-| `auth.usersXml` | `""` | Inline `users.xml` stored in a chart-managed Secret |
+| `auth.enabled` | `false` | Bootstrap an initial SQL `ADMIN` user on first start via `COORDINATORDB_ADMIN_USER` and `COORDINATORDB_ADMIN_PASSWORD_FILE` |
+| `auth.adminUser` | `"admin"` | Initial SQL `ADMIN` username (`COORDINATORDB_ADMIN_USER`) |
+| `auth.adminPassword` | `""` | Inline initial admin password stored in a chart-managed Secret when `existingSecret` is empty |
+| `auth.existingSecret` | `""` | Pre-existing Secret containing the initial admin password (recommended for GitOps) |
+| `auth.existingSecretPasswordKey` | `"admin-password"` | Key in the Secret mounted read-only at `/etc/coordinatordb/secrets/admin-password` |
 | `tls.enabled` | `false` | Enable native TCP TLS (`<native><tls>`) from `tls.existingSecret` |
 | `tls.peerTls` | `false` | Also enable TLS on inter-node cluster links using `tls.caFile` |
 | `cluster.enabled` | `false` | Enable equal-peer multi-shard clustering with embedded Raft metastore |

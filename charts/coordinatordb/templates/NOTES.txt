@@ -15,14 +15,27 @@ CoordinatorDB has been deployed!
 {{- if not .Values.auth.enabled }}
 
    WARNING: httpProxy.enabled=true without auth.enabled=true!
-   Without users.xml, HTTP requests run as anonymous `default` with full privileges.
-   Configure `auth.enabled=true` with a `users.xml` Secret for production use.
+   Without any SQL users configured, HTTP requests run in anonymous mode with full privileges.
+   Set `auth.enabled=true` (or run `CREATE USER admin WITH PASSWORD '...' ADMIN;` over loopback) for production use.
 {{- end }}
 {{- else }}
 
 4. Forward the native TCP port locally for development:
    kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "coordinatordb.fullname" . }} {{ .Values.service.nativePort }}:{{ .Values.service.nativePort }}
+{{- if .Values.auth.enabled }}
+   coordinatordb --tcp 'coordinatordb://{{ .Values.auth.adminUser }}@127.0.0.1:{{ .Values.service.nativePort }}/default' --query "SELECT version()"
+{{- else }}
    coordinatordb --tcp 'coordinatordb://default@127.0.0.1:{{ .Values.service.nativePort }}/default' --query "SELECT version()"
+{{- end }}
+{{- end }}
+{{- if .Values.auth.enabled }}
+
+SQL RBAC bootstrap:
+   Initial ADMIN user `{{ .Values.auth.adminUser }}` is created on first start (when 0 users exist)
+   from Secret `{{ include "coordinatordb.authSecretName" . }}` (key `{{ .Values.auth.existingSecretPasswordKey }}`)
+   and ignored on subsequent restarts.
+   Manage additional users, roles, and privileges live via SQL (`CREATE USER`, `CREATE ROLE`, `GRANT`);
+   changes replicate automatically across clusters via the embedded Raft metastore.
 {{- end }}
 {{- if .Values.cluster.enabled }}
 

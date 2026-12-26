@@ -98,7 +98,8 @@ jobs:
           grep -q 'mountPath: /etc/coordinatordb/cluster-secret' <<< "$cluster"
           ! grep -qE 'render-config|rendered-config|curl|/bin/sh|/bin/bash' <<< "$cluster"
 
-          # Auth without httpProxy: test-connection uses coordinatordb ping --tcp --addr
+          # Auth without httpProxy: test-connection uses coordinatordb ping --tcp --addr,
+          # and SQL RBAC bootstrap env vars + secret mount are wired cleanly without XML security config
           auth_no_proxy="$(helm template coordinatordb charts/coordinatordb -n coordinatordb \
             --set auth.enabled=true \
             --set auth.existingSecret=test-auth \
@@ -106,13 +107,18 @@ jobs:
           grep -q -- '--tcp' <<< "$auth_no_proxy"
           grep -q -- '--addr' <<< "$auth_no_proxy"
           grep -q 'coordinatordb.coordinatordb.svc.cluster.local:24700' <<< "$auth_no_proxy"
-          ! grep -qE 'curl|/bin/sh|/bin/bash' <<< "$auth_no_proxy"
+          grep -q 'name: COORDINATORDB_ADMIN_USER' <<< "$auth_no_proxy"
+          grep -q 'name: COORDINATORDB_ADMIN_PASSWORD_FILE' <<< "$auth_no_proxy"
+          grep -q '/etc/coordinatordb/secrets/admin-password' <<< "$auth_no_proxy"
+          ! grep -qE 'users_file|<security>|curl|/bin/sh|/bin/bash' <<< "$auth_no_proxy"
 
           # Auth with httpProxy: test-connection uses coordinatordb ping --url
           auth_with_proxy="$(helm template coordinatordb charts/coordinatordb -n coordinatordb \
             -f examples/values-standalone-auth.yaml)"
           grep -q 'http://coordinatordb.coordinatordb.svc.cluster.local:24702/ping' <<< "$auth_with_proxy"
-          ! grep -qE 'curl|/bin/sh|/bin/bash' <<< "$auth_with_proxy"
+          grep -q 'name: COORDINATORDB_ADMIN_USER' <<< "$auth_with_proxy"
+          grep -q 'name: COORDINATORDB_ADMIN_PASSWORD_FILE' <<< "$auth_with_proxy"
+          ! grep -qE 'users_file|<security>|curl|/bin/sh|/bin/bash' <<< "$auth_with_proxy"
 
   e2e-kind:
     name: E2E Test (kind)
@@ -146,7 +152,8 @@ jobs:
             --set persistence.enabled=false \
             --set auth.enabled=true \
             --set httpProxy.enabled=false \
-            --set-string 'auth.usersXml=<coordinator><users><user><name>admin</name><password_sha256>9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</password_sha256><admin>true</admin></user></users></coordinator>' \
+            --set auth.adminUser=admin \
+            --set-string auth.adminPassword=test-bootstrap-password \
             --wait --timeout 3m
           helm test coordinatordb-auth -n coordinatordb-auth --logs
           helm uninstall coordinatordb-auth -n coordinatordb-auth

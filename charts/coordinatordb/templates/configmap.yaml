@@ -50,11 +50,6 @@ data:
           {{- end }}
         </playground>
       </http>
-      {{- if .Values.auth.enabled }}
-      <security>
-        <users_file>/etc/coordinatordb/auth/{{ .Values.auth.existingSecretKey }}</users_file>
-      </security>
-      {{- end }}
       {{- $limits := .Values.config.limits }}
       {{- if or $limits.maxServerMemory $limits.maxClients $limits.maxRunningQueries $limits.maxQueryTimeSec $limits.maxSortMemory $limits.maxGroupByMemory $limits.ioThreads $limits.queryWorkers }}
       <limits>
