@@ -4,6 +4,52 @@ entries:
   - annotations:
       artifacthub.io/category: database
       artifacthub.io/changes: |
+        - kind: changed
+          description: Update CoordinatorDB to 0.1.40 and switch authentication bootstrap to SQL RBAC admin credentials (COORDINATORDB_ADMIN_USER and COORDINATORDB_ADMIN_PASSWORD_FILE).
+        - kind: removed
+          description: Remove legacy XML authentication file values and config wiring in favor of live SQL RBAC (CREATE USER, CREATE ROLE, GRANT) replicated via the embedded Raft metastore.
+      artifacthub.io/license: Elastic-2.0
+      artifacthub.io/links: |
+        - name: Documentation
+          url: https://coordinatordb.com/docs/overview
+        - name: Source Code
+          url: https://github.com/coordinatordb/coordinatordb
+      artifacthub.io/signKey: |
+        fingerprint: F9FBC9417F4069788F9D75DDF552964272FCC684
+        url: https://raw.githubusercontent.com/coordinatordb/coordinatordb-helm/main/pubkey.asc
+    apiVersion: v2
+    appVersion: 0.1.40
+    created: "2026-12-26T23:29:05.316114679Z"
+    description: High-performance columnar SQL database for trillions of rows - one
+      single binary, minimal RAM.
+    digest: 320addc109e9d6b44dfe300c0285a368d8541161fd51c42f3120b2be2c3c73ea
+    home: https://coordinatordb.com
+    icon: https://raw.githubusercontent.com/coordinatordb/coordinatordb/main/.github/assets/logo-light.png
+    keywords:
+    - coordinatordb
+    - database
+    - sql
+    - olap
+    - columnar
+    - analytics
+    - vector-search
+    - full-text-search
+    - time-series
+    kubeVersion: '>= 1.24.0-0'
+    maintainers:
+    - name: CoordinatorDB
+      url: https://github.com/coordinatordb
+    name: coordinatordb
+    sources:
+    - https://github.com/coordinatordb/coordinatordb
+    - https://github.com/coordinatordb/coordinatordb-helm
+    type: application
+    urls:
+    - https://github.com/coordinatordb/coordinatordb-helm/releases/download/coordinatordb-0.3.0/coordinatordb-0.3.0.tgz
+    version: 0.3.0
+  - annotations:
+      artifacthub.io/category: database
+      artifacthub.io/changes: |
         - kind: security
           description: Replace curl and shell-based probes, Helm tests, and cluster config rendering with native coordinator-db commands for distroless container compatibility.
         - kind: changed
@@ -132,4 +178,4 @@ entries:
     urls:
     - https://github.com/coordinatordb/coordinatordb-helm/releases/download/coordinatordb-0.1.0/coordinatordb-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-22T17:52:26.211275124Z"
+generated: "2026-12-26T23:29:05.316124776Z"
